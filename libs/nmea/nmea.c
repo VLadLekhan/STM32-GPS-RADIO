@@ -14,6 +14,17 @@ static int hex_value(char c){
 
 }
 
+static int two_digits(const char *p){
+    if(!(p[0] >= '0' && p[0] <= '9' && p[1] >= '0' && p[1] <= '9')){
+        return -1;
+    }
+
+    int tens = p[0] - '0';
+    int units = p[1] - '0';
+
+    return tens * 10 + units;
+}
+
 NMEA_Status_t NMEA_ParseLine(const char* line, GpsData_t* data){
     if(line[0] != '$'){
         return NMEA_ERR_FORMAT;
@@ -54,7 +65,22 @@ NMEA_Status_t NMEA_ParseLine(const char* line, GpsData_t* data){
     int rmc_comparison = strncmp(comma - 3, "RMC", 3);
     if(rmc_comparison != 0 && gga_comparison != 0) return NMEA_ERR_UNSUPPORTED;
 
-    (void)data;
+    int hour = two_digits(comma + 1);
+    if(hour == -1) return NMEA_ERR_FORMAT;
+    if(hour >= 24) return NMEA_ERR_FORMAT;
+
+    int min = two_digits(comma + 3);
+    if(min == -1) return NMEA_ERR_FORMAT;
+    if(min >= 60) return NMEA_ERR_FORMAT;
+
+    int sec = two_digits(comma + 5);
+    if(sec == -1) return NMEA_ERR_FORMAT;
+    if(sec >= 61) return NMEA_ERR_FORMAT;
+
+    data->time.hour = (uint8_t)hour;
+    data->time.min = (uint8_t)min;
+    data->time.sec = (uint8_t)sec;
+  
  
     return NMEA_OK;
 }

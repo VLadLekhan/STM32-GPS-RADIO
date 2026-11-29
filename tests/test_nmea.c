@@ -8,7 +8,7 @@ bool compare_nmea(const char *name, uint8_t got, uint8_t expect){
     printf("PASS: %s\n",name);
     return 0;
  } else {
-    printf("FAIL: %s\n",name);
+    printf("FAIL: %s (got: %d,expect: %d)\n",name, got, expect);
     return 1;
  }
 }
@@ -36,6 +36,7 @@ int main(void) {
     const char* gga_line_bad_sum_with_G = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*4G";
     const char* gsv_line = "$GPGSV,1*48";
     GpsData_t test_data = {0};
+    
 
     failed += compare_nmea("NMEA_Checksum_gga",NMEA_Checksum(gga_line),0x47);
     failed += compare_nmea("NMEA_Checksum_rmc",NMEA_Checksum(rmc_line),0x6A);
@@ -50,6 +51,11 @@ int main(void) {
     failed +=compare_status("NMEA_ParseLine_gga_line_bad_sum_with_G",NMEA_ParseLine(gga_line_bad_sum_with_G,&test_data),NMEA_ERR_FORMAT);
     failed +=compare_status("NMEA_ParseLine_gsv_line",NMEA_ParseLine(gsv_line,&test_data),NMEA_ERR_UNSUPPORTED);
 
+    GpsData_t time_data  = {0};
+    NMEA_ParseLine(gga_line, &time_data);
+    failed += compare_nmea("NMEA_gga_hour",time_data.time.hour,12);
+    failed += compare_nmea("NMEA_gga_min",time_data.time.min,35);
+    failed += compare_nmea("NMEA_gga_sec",time_data.time.sec,19);
 
     return failed;
 }
