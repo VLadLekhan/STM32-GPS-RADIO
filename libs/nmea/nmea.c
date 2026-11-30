@@ -25,6 +25,17 @@ static int two_digits(const char *p){
     return tens * 10 + units;
 }
 
+static const char* field_start(const char *line, int n){
+   const char* p = line;
+    for(int i = 0;i < n; i++){
+        p = strchr(p, ',');
+        if(p == NULL) return NULL;
+        p += 1;
+    }
+
+    return p;
+}
+
 NMEA_Status_t NMEA_ParseLine(const char* line, GpsData_t* data){
     if(line[0] != '$'){
         return NMEA_ERR_FORMAT;
@@ -65,15 +76,17 @@ NMEA_Status_t NMEA_ParseLine(const char* line, GpsData_t* data){
     int rmc_comparison = strncmp(comma - 3, "RMC", 3);
     if(rmc_comparison != 0 && gga_comparison != 0) return NMEA_ERR_UNSUPPORTED;
 
-    int hour = two_digits(comma + 1);
+    const char* time_digits = field_start(line, 1);
+    
+    int hour = two_digits(time_digits);
     if(hour == -1) return NMEA_ERR_FORMAT;
     if(hour >= 24) return NMEA_ERR_FORMAT;
 
-    int min = two_digits(comma + 3);
+    int min = two_digits(time_digits + 2);
     if(min == -1) return NMEA_ERR_FORMAT;
     if(min >= 60) return NMEA_ERR_FORMAT;
 
-    int sec = two_digits(comma + 5);
+    int sec = two_digits(time_digits + 4);
     if(sec == -1) return NMEA_ERR_FORMAT;
     if(sec >= 61) return NMEA_ERR_FORMAT;
 
