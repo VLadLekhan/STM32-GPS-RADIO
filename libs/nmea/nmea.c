@@ -1,6 +1,11 @@
 #include "nmea.h"
 #include <string.h>
 
+typedef enum{
+        SENT_GGA ,
+        SENT_RMC 
+    } SentenceType_t; 
+
 static int hex_value(char c){
         if(c >= '0' && c <= '9'){
             return c - '0';
@@ -36,14 +41,14 @@ static const char* field_start(const char *line, int n){
     return p;
 }
 
-static int lat_degree_conversion(const char *p){
+static NMEA_Status_t lat_degree_conversion(const char *p, GpsData_t* out){
     int degrees = two_digits(p); //48
-    if(degrees == -1) return -1;
+    if(degrees == -1) return NMEA_ERR_FORMAT;
 
     int minutes =  two_digits(p + 2);
-    if(minutes == -1) return -1;
+    if(minutes == -1) return NMEA_ERR_FORMAT;
 
-    if(p[4] != '.') return -1;
+    if(p[4] != '.') return NMEA_ERR_FORMAT;
 
     int frac = 0;           
     int count = 0;
@@ -62,8 +67,63 @@ static int lat_degree_conversion(const char *p){
 
     int min_e5 = minutes * 100000 + frac;
 
-    return degrees * 10000000 + min_e5 * 100/60;
+    int lat_e7 = degrees * 10000000 + min_e5 * 100/60;
+
+    out->lat_e7 = lat_e7;
+
+    return NMEA_OK;
    
+}
+
+static NMEA_Status_t parse_time(const char *line, GpsData_t* out){
+
+    const char* time_digits = field_start(line, 1);
+    if(time_digits == NULL) return NMEA_ERR_FORMAT;
+    
+    int hour = two_digits(time_digits);
+    if(hour == -1) return NMEA_ERR_FORMAT;
+    if(hour >= 24) return NMEA_ERR_FORMAT;
+
+
+    int min = two_digits(time_digits + 2);
+    if(min == -1) return NMEA_ERR_FORMAT;
+    if(min >= 60) return NMEA_ERR_FORMAT;
+
+    int sec = two_digits(time_digits + 4);
+    if(sec == -1) return NMEA_ERR_FORMAT;
+    if(sec >= 61) return NMEA_ERR_FORMAT;
+
+    out->time.hour = hour;
+    out->time.min = min;
+    out->time.sec = sec;
+
+    return NMEA_OK;
+}
+
+static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
+    NMEA_Status_t time_status = parse_time(line, out);
+    if(time_status != NMEA_OK) return time_status;
+
+    const char* gga_latitude = field_start(line, 2);
+    if(gga_latitude == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t latitude_status = lat_degree_conversion(gga_latitude, out);
+    if(latitude_status != NMEA_OK) return latitude_status;
+
+    return NMEA_OK;
+}
+
+static NMEA_Status_t parse_rmc(const char* line, GpsData_t* out){
+    NMEA_Status_t time_status = parse_time(line, out);
+    if(time_status != NMEA_OK) return time_status;
+
+    const char* rmc_latitude = field_start(line, 3);
+    if(rmc_latitude == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t latitude_status = lat_degree_conversion(rmc_latitude, out);
+    if(latitude_status != NMEA_OK) return latitude_status;
+
+    return NMEA_OK;
 }
 
 NMEA_Status_t NMEA_ParseLine(const char* line, GpsData_t* data){
@@ -106,51 +166,28 @@ NMEA_Status_t NMEA_ParseLine(const char* line, GpsData_t* data){
     int rmc_comparison = strncmp(comma - 3, "RMC", 3);
     if(rmc_comparison != 0 && gga_comparison != 0) return NMEA_ERR_UNSUPPORTED;
 
-    int lat_index = (gga_comparison == 0) ? 2 : 3;
 
-    // typedef enum{
-    //     SENT_GGA ,
-    //     SENT_RMC 
-    // }type; 
+    GpsData_t tmp = *data;
 
-    // GpsData_t tmp = {0};
-
-    // switch (type){
-    //     case SENT_GGA:
-    //         status = parse_gga(line, &tmp);
-    //         break;
-    //     case SENT_RMC:
-    //         status = parse_rmc(line, &tmp);
-    //         break;
-    // };
-    const char* time_digits = field_start(line, 1);
+    SentenceType_t type = ((gga_comparison == 0) ? SENT_GGA : SENT_RMC);
     
-    int hour = two_digits(time_digits);
-    if(hour == -1) return NMEA_ERR_FORMAT;
-    if(hour >= 24) return NMEA_ERR_FORMAT;
+    NMEA_Status_t status;
 
-    int min = two_digits(time_digits + 2);
-    if(min == -1) return NMEA_ERR_FORMAT;
-    if(min >= 60) return NMEA_ERR_FORMAT;
+    switch (type){
+        case SENT_GGA:
+            status = parse_gga(line, &tmp);
+            break;
+        case SENT_RMC:
+            status = parse_rmc(line, &tmp);
+            break;
+    }
 
-    int sec = two_digits(time_digits + 4);
-    if(sec == -1) return NMEA_ERR_FORMAT;
-    if(sec >= 61) return NMEA_ERR_FORMAT;
-
+    if(status != NMEA_OK) return status;
    
-  
-    const char* latitude = field_start(line, lat_index);
-    if(latitude == NULL) return NMEA_ERR_FORMAT;
+    
+   // Move to rhe end
 
-    int latitude_number = lat_degree_conversion(latitude);
-    if(latitude_number == -1) return NMEA_ERR_FORMAT;
-
-    // Move to rhe end
-
-    data->time.hour = (uint8_t)hour;            
-    data->time.min = (uint8_t)min;
-    data->time.sec = (uint8_t)sec;
-    data->lat_e7 = (int32_t)latitude_number;
+    *data = tmp;
     return NMEA_OK;
 }
 

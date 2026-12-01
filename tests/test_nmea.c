@@ -34,6 +34,8 @@ int compare_status(const char* name,NMEA_Status_t got, NMEA_Status_t expect){
 
 }
 
+
+
 int main(void) {
     int   failed = 0;
     const char* gga_line = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
