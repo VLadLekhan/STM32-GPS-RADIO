@@ -13,6 +13,16 @@ bool compare_nmea(const char *name, uint8_t got, uint8_t expect){
  }
 }
 
+bool i32_compare_nmea(const char *name, int32_t got, int32_t expect){
+ if(got == expect){
+    printf("PASS: %s\n",name);
+    return 0;
+ } else {
+    printf("FAIL: %s (got: %d,expect: %d)\n",name, got, expect);
+    return 1;
+ }
+}
+
 int compare_status(const char* name,NMEA_Status_t got, NMEA_Status_t expect){
    if (got == expect){
       printf("PASS: %s\n",name);
@@ -56,6 +66,12 @@ int main(void) {
     failed += compare_nmea("NMEA_gga_hour",time_data.time.hour,12);
     failed += compare_nmea("NMEA_gga_min",time_data.time.min,35);
     failed += compare_nmea("NMEA_gga_sec",time_data.time.sec,19);
+
+    failed += i32_compare_nmea("NMEA_gga_lat",time_data.lat_e7,481173000);
+
+    GpsData_t rmc_data  = {0};
+    NMEA_ParseLine(rmc_line, &rmc_data);
+    failed += i32_compare_nmea("NMEA_rmc_lat",rmc_data.lat_e7,481173000);
 
     return failed;
 }
