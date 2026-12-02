@@ -75,8 +75,20 @@ static NMEA_Status_t lat_degree_conversion(const char *p, GpsData_t* out){
    
 }
 
-static NMEA_Status_t parse_time(const char *line, GpsData_t* out){
+static NMEA_Status_t letter_lat(const char *p, GpsData_t* out){
+   if (*p == 'N'){
+     out->lat_e7 = out->lat_e7 * 1;
+     return NMEA_OK;
+   } else if (*p == 'S'){
+     out->lat_e7 = out->lat_e7 * -1;
+     return NMEA_OK;
+   } else {
+     return NMEA_ERR_FORMAT;
+   }
+   
+}
 
+static NMEA_Status_t parse_time(const char *line, GpsData_t* out){
     const char* time_digits = field_start(line, 1);
     if(time_digits == NULL) return NMEA_ERR_FORMAT;
     
@@ -110,6 +122,13 @@ static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t latitude_status = lat_degree_conversion(gga_latitude, out);
     if(latitude_status != NMEA_OK) return latitude_status;
 
+    const char* identify_letter = field_start(line, 3);
+    if(identify_letter == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t letter_lat_status = letter_lat(identify_letter,out);
+    if(letter_lat_status != NMEA_OK) return letter_lat_status;
+
+
     return NMEA_OK;
 }
 
@@ -122,6 +141,12 @@ static NMEA_Status_t parse_rmc(const char* line, GpsData_t* out){
 
     NMEA_Status_t latitude_status = lat_degree_conversion(rmc_latitude, out);
     if(latitude_status != NMEA_OK) return latitude_status;
+
+    const char* identify_letter = field_start(line, 4);
+    if(identify_letter == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t letter_lat_status = letter_lat(identify_letter,out);
+    if(letter_lat_status != NMEA_OK) return letter_lat_status;
 
     return NMEA_OK;
 }
