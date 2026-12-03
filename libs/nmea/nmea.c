@@ -128,7 +128,7 @@ static NMEA_Status_t parse_time(const char *line, GpsData_t* out){
 
 static NMEA_Status_t lon_degree_conversion(const char *p, GpsData_t* out){
     int degrees = three_digits(p); 
-    if(!(degrees >= 0 && degrees <= 180)) return NMEA_ERR_FORMAT;
+    if(degrees < 0 || degrees > 180) return NMEA_ERR_FORMAT;
 
     int minutes =  two_digits(p + 3);
     if(minutes == -1) return NMEA_ERR_FORMAT;
@@ -164,7 +164,7 @@ static NMEA_Status_t letter_long(const char *p, GpsData_t* out){
    if (*p == 'E'){
      out->lon_e7 = out->lon_e7 * 1;
      return NMEA_OK;
-   } else if (*p == 'E'){
+   } else if (*p == 'W'){
      out->lon_e7 = out->lon_e7 * -1;
      return NMEA_OK;
    } else {

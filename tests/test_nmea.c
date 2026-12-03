@@ -101,10 +101,13 @@ int main(void) {
     GpsData_t rmc_long_data  = {0};
     const char* rmc_line_long = "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A";
     const char* rmc_line_long_wrong_numb = "$GPRMC,123519,A,4807.038,N,19031.000,E,022.4,084.4,230394,003.1,W*62";
+    const char* rmc_line_long_letter_W = "$GPRMC,123519,A,4807.038,N,01131.000,W,022.4,084.4,230394,003.1,W*78";
+
     NMEA_ParseLine(rmc_line_long, &rmc_long_data);
     failed += compare_status("NMEA_rmc_long_status", NMEA_ParseLine(rmc_line_long, &rmc_long_data), NMEA_OK);
     failed += compare_status("NMEA_rmc_long_wrong_numb",NMEA_ParseLine(rmc_line_long_wrong_numb, &rmc_long_data), NMEA_ERR_FORMAT);
-   
-
+    failed += compare_status("NMEA_rmc_long_letter_W",NMEA_ParseLine(rmc_line_long_letter_W, &rmc_long_data), NMEA_OK);
+    failed += i32_compare_nmea("NMEA_rmc_long_check_long_sum",rmc_long_data.lon_e7,-115166666);
+    
     return failed;
 }
