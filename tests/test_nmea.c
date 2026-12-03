@@ -88,6 +88,15 @@ int main(void) {
     GpsData_t rmc_data  = {0};
     NMEA_ParseLine(rmc_line, &rmc_data);
     failed += i32_compare_nmea("NMEA_rmc_lat",rmc_data.lat_e7,481173000);
+
+    GpsData_t gga_long_data  = {0};
+    const char* gga_line_long = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
+    NMEA_ParseLine(gga_line_long, &gga_long_data);
+    failed += i32_compare_nmea("NMEA_gga_long",gga_long_data.lon_e7,115166666);
+    failed += compare_status("NMEA_gga_long_status", NMEA_ParseLine(gga_line_long, &gga_long_data), NMEA_OK);
+
+    
+
     
     return failed;
 }

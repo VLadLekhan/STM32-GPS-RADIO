@@ -1,5 +1,6 @@
 #include "nmea.h"
 #include <string.h>
+#include <stdio.h>
 
 typedef enum{
         SENT_GGA ,
@@ -28,6 +29,18 @@ static int two_digits(const char *p){
     int units = p[1] - '0';
 
     return tens * 10 + units;
+}
+
+static int three_digits(const char *p){
+    if(!(p[0] >= '0' && p[0] <= '9' && p[1] >= '0' && p[1] <= '9' && p[2] >= '0' && p[2] <= '9')){
+        return -1;
+    }
+
+    int hundrets = p[0] - '0';
+    int tens = p[1] - '0';
+    int units = p[2] - '0';
+
+    return hundrets * 100 + tens * 10 + units;
 }
 
 static const char* field_start(const char *line, int n){
@@ -112,6 +125,40 @@ static NMEA_Status_t parse_time(const char *line, GpsData_t* out){
     return NMEA_OK;
 }
 
+static NMEA_Status_t lon_degree_conversion(const char *p, GpsData_t* out){
+    int degrees = three_digits(p); 
+    if(degrees == -1) return NMEA_ERR_FORMAT;
+
+    int minutes =  two_digits(p + 3);
+    if(minutes == -1) return NMEA_ERR_FORMAT;
+
+    if(p[5] != '.') return NMEA_ERR_FORMAT;
+    
+    int frac = 0;
+    int count = 0;
+    const char *q = p + 6;
+
+    while(count < 5 && *q >= '0' && *q <= '9'){
+        frac = frac * 10 + (*q - '0');
+        count++;
+        q++;
+    }
+
+    while(count < 5){
+        frac = frac * 10;
+        count++;
+    }
+ 
+    int min_e7 = (minutes * 100000 + frac) * 100 / 60;
+    int long_e7 = degrees * 10000000 + min_e7;
+
+    // printf("%d", long_e7);
+
+    out->lon_e7 = long_e7;
+
+    return NMEA_OK;
+}
+
 static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t time_status = parse_time(line, out);
     if(time_status != NMEA_OK) return time_status;
@@ -127,6 +174,13 @@ static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
 
     NMEA_Status_t letter_lat_status = letter_lat(identify_letter,out);
     if(letter_lat_status != NMEA_OK) return letter_lat_status;
+
+    const char *gga_long = field_start(line,4);
+    if(gga_long == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t gga_long_status = lon_degree_conversion(gga_long,out);
+    if(letter_lat_status != NMEA_OK) return gga_long_status;
+
 
 
     return NMEA_OK;
@@ -147,6 +201,8 @@ static NMEA_Status_t parse_rmc(const char* line, GpsData_t* out){
 
     NMEA_Status_t letter_lat_status = letter_lat(identify_letter,out);
     if(letter_lat_status != NMEA_OK) return letter_lat_status;
+
+
 
     return NMEA_OK;
 }
