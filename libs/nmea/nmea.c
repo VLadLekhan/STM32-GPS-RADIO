@@ -57,6 +57,7 @@ static const char* field_start(const char *line, int n){
 static NMEA_Status_t lat_degree_conversion(const char *p, GpsData_t* out){
     int degrees = two_digits(p); //48
     if(degrees == -1) return NMEA_ERR_FORMAT;
+    if(!(degrees >= 0 && degrees <= 90)) return NMEA_ERR_FORMAT;
 
     int minutes =  two_digits(p + 2);
     if(minutes == -1) return NMEA_ERR_FORMAT;
@@ -127,7 +128,7 @@ static NMEA_Status_t parse_time(const char *line, GpsData_t* out){
 
 static NMEA_Status_t lon_degree_conversion(const char *p, GpsData_t* out){
     int degrees = three_digits(p); 
-    if(degrees == -1) return NMEA_ERR_FORMAT;
+    if(!(degrees >= 0 && degrees <= 180)) return NMEA_ERR_FORMAT;
 
     int minutes =  two_digits(p + 3);
     if(minutes == -1) return NMEA_ERR_FORMAT;
@@ -159,6 +160,19 @@ static NMEA_Status_t lon_degree_conversion(const char *p, GpsData_t* out){
     return NMEA_OK;
 }
 
+static NMEA_Status_t letter_long(const char *p, GpsData_t* out){
+   if (*p == 'E'){
+     out->lon_e7 = out->lon_e7 * 1;
+     return NMEA_OK;
+   } else if (*p == 'E'){
+     out->lon_e7 = out->lon_e7 * -1;
+     return NMEA_OK;
+   } else {
+     return NMEA_ERR_FORMAT;
+   }
+   
+}
+
 static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t time_status = parse_time(line, out);
     if(time_status != NMEA_OK) return time_status;
@@ -169,17 +183,25 @@ static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t latitude_status = lat_degree_conversion(gga_latitude, out);
     if(latitude_status != NMEA_OK) return latitude_status;
 
-    const char* identify_letter = field_start(line, 3);
-    if(identify_letter == NULL) return NMEA_ERR_FORMAT;
+    const char* lat_identify_letter = field_start(line, 3);
+    if(lat_identify_letter == NULL) return NMEA_ERR_FORMAT;
 
-    NMEA_Status_t letter_lat_status = letter_lat(identify_letter,out);
+    NMEA_Status_t letter_lat_status = letter_lat(lat_identify_letter,out);
     if(letter_lat_status != NMEA_OK) return letter_lat_status;
 
-    const char *gga_long = field_start(line,4);
+    const char* gga_long = field_start(line,4);
     if(gga_long == NULL) return NMEA_ERR_FORMAT;
 
     NMEA_Status_t gga_long_status = lon_degree_conversion(gga_long,out);
-    if(letter_lat_status != NMEA_OK) return gga_long_status;
+    if(gga_long_status != NMEA_OK) return gga_long_status;
+
+    const char* long_identify_letter = field_start(line, 5);
+    if(long_identify_letter == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t letter_long_status = letter_long(long_identify_letter,out);
+    if(letter_long_status != NMEA_OK) return letter_long_status;
+
+
 
 
 
@@ -201,6 +223,19 @@ static NMEA_Status_t parse_rmc(const char* line, GpsData_t* out){
 
     NMEA_Status_t letter_lat_status = letter_lat(identify_letter,out);
     if(letter_lat_status != NMEA_OK) return letter_lat_status;
+
+    const char* rmc_long = field_start(line,5);
+    if(rmc_long == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t rmc_long_status = lon_degree_conversion(rmc_long,out);
+    if(rmc_long_status != NMEA_OK) return rmc_long_status;
+
+    const char* long_identify_letter = field_start(line, 6);
+    if(long_identify_letter == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t letter_long_status = letter_long(long_identify_letter,out);
+    if(letter_long_status != NMEA_OK) return letter_long_status;
+
 
 
 
