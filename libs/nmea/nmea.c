@@ -173,6 +173,31 @@ static NMEA_Status_t letter_long(const char *p, GpsData_t* out){
    
 }
 
+static NMEA_Status_t parse_satellites_fix(const char *p, GpsData_t* out){
+   if (*p < '0' || *p > '2') return NMEA_ERR_FORMAT;
+   
+   uint8_t result = *p - '0';
+
+   out->fix = result;
+
+   return NMEA_OK;
+    
+}
+
+static NMEA_Status_t satellites_count(const char *p, GpsData_t* out){
+
+    if(p[2] != ',') return NMEA_ERR_FORMAT;
+
+   int n = two_digits(p);
+   if(n == -1) return NMEA_ERR_FORMAT;
+
+   out->satellites_count = (uint8_t)n;
+
+
+   return NMEA_OK;
+    
+}
+
 static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t time_status = parse_time(line, out);
     if(time_status != NMEA_OK) return time_status;
@@ -200,6 +225,18 @@ static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
 
     NMEA_Status_t letter_long_status = letter_long(long_identify_letter,out);
     if(letter_long_status != NMEA_OK) return letter_long_status;
+
+    const char* gga_satelites_fix = field_start(line, 6);
+    if(gga_satelites_fix == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t gga_satelites_fix_status = parse_satellites_fix(gga_satelites_fix,out);
+    if(gga_satelites_fix_status!= NMEA_OK) return gga_satelites_fix_status;
+
+    const char* gga_satelites_count = field_start(line, 7);
+    if(gga_satelites_count == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t gga_satelites_count_status = satellites_count(gga_satelites_count,out);
+    if(gga_satelites_count_status != NMEA_OK) return gga_satelites_count_status;
 
 
 

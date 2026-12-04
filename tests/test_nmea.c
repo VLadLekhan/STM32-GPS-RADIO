@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include "nmea.h"
+#include <inttypes.h>
 
 
 bool compare_nmea(const char *name, uint8_t got, uint8_t expect){
@@ -108,6 +109,29 @@ int main(void) {
     failed += compare_status("NMEA_rmc_long_wrong_numb",NMEA_ParseLine(rmc_line_long_wrong_numb, &rmc_long_data), NMEA_ERR_FORMAT);
     failed += compare_status("NMEA_rmc_long_letter_W",NMEA_ParseLine(rmc_line_long_letter_W, &rmc_long_data), NMEA_OK);
     failed += i32_compare_nmea("NMEA_rmc_long_check_long_sum",rmc_long_data.lon_e7,-115166666);
+
+    GpsData_t gga_satelits_data  = {0};
+    const char* gga_satelits = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
+    const char* gga_satelits_too_much_fix = "$GPGGA,123519,4807.038,N,01131.000,E,5,08,0.9,545.4,M,46.9,M,,*43";
+    const char* gga_satelits_too_much_satelits = "$GPGGA,123519,4807.038,N,01131.000,E,1,100,0.9,545.4,M,46.9,M,,*7E";
+    NMEA_ParseLine(gga_satelits,&gga_satelits_data);
+
+    failed += compare_nmea("NMEA_gga_satelits_fix",gga_satelits_data.fix, 1);
+    failed += compare_nmea("NMEA_gga_satelits_count",gga_satelits_data.satellites_count, 8);
+    failed += compare_status("NMEA_gga_satelits_too_much_fix",NMEA_ParseLine(gga_satelits_too_much_fix,&gga_satelits_data), NMEA_ERR_FORMAT); 
+    failed += compare_status("NMEA_gga_satelits_too_much_satelits",NMEA_ParseLine(gga_satelits_too_much_satelits,&gga_satelits_data), NMEA_ERR_FORMAT);
     
+   //  printf("time=%02u:%02u:%02u | lat_e7=%" PRId32 " | lon_e7=%" PRId32
+   //     " | alt=%" PRId32 "m | fix=%d | sats=%u | speed=%.2f kn | course=%.1f deg\r\n",
+   //     gga_satelits_data.time.hour,
+   //     gga_satelits_data.time.min,
+   //     gga_satelits_data.time.sec,
+   //     gga_satelits_data.lat_e7,
+   //     gga_satelits_data.lon_e7,
+   //     gga_satelits_data.altitude_m,
+   //     gga_satelits_data.fix ? 1 : 0,
+   //     gga_satelits_data.satellites_count,
+   //     gga_satelits_data.speed,
+   //     gga_satelits_data.course);
     return failed;
 }
