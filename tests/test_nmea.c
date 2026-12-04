@@ -4,7 +4,7 @@
 #include <inttypes.h>
 
 
-bool compare_nmea(const char *name, uint8_t got, uint8_t expect){
+bool compare_nmea(const char *name, int32_t got, int32_t expect){
  if(got == expect){
     printf("PASS: %s\n",name);
     return 0;
@@ -120,8 +120,33 @@ int main(void) {
     failed += compare_nmea("NMEA_gga_satelits_count",gga_satelits_data.satellites_count, 8);
     failed += compare_status("NMEA_gga_satelits_too_much_fix",NMEA_ParseLine(gga_satelits_too_much_fix,&gga_satelits_data), NMEA_ERR_FORMAT); 
     failed += compare_status("NMEA_gga_satelits_too_much_satelits",NMEA_ParseLine(gga_satelits_too_much_satelits,&gga_satelits_data), NMEA_ERR_FORMAT);
-    
-   //  printf("time=%02u:%02u:%02u | lat_e7=%" PRId32 " | lon_e7=%" PRId32
+
+    GpsData_t gga_altitude_data  = {0};
+    const char* gga_altitude = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
+    const char* gga_altitude_2 = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.6,M,46.9,M,,*45";
+    const char* gga_altitude_3 = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,-12.3,M,46.9,M,,*5A";
+    const char* gga_altitude_4 = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,-12.6,M,46.9,M,,*5F";
+    const char* gga_altitude_5 = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,5A5.6,M,46.9,M,,*30";
+
+    NMEA_ParseLine(gga_altitude,&gga_altitude_data);
+    failed += compare_nmea("NMEA_gga_altitude_545.4",gga_altitude_data.altitude_m, 545);
+    NMEA_ParseLine(gga_altitude_2,&gga_altitude_data);
+    failed += compare_nmea("NMEA_gga_altitude_545.6",gga_altitude_data.altitude_m, 546);
+    NMEA_ParseLine(gga_altitude_3,&gga_altitude_data);
+    failed += compare_nmea("NMEA_gga_altitude_-12.3",gga_altitude_data.altitude_m, -12);
+    NMEA_ParseLine(gga_altitude_4,&gga_altitude_data);
+    failed += compare_nmea("NMEA_gga_altitude_-12.6",gga_altitude_data.altitude_m, -13);
+    failed += compare_status("NMEA_gga_altitude_5A5",NMEA_ParseLine(gga_altitude_5, &gga_altitude_data), NMEA_ERR_FORMAT);
+
+    GpsData_t gga_altitude_neg_data = {0};
+    const char* gga_altitude_neg_small = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,-0.6,M,46.9,M,,*6C";
+    NMEA_ParseLine(gga_altitude_neg_small, &gga_altitude_neg_data);
+    failed += compare_nmea("NMEA_gga_altitude_-0.6", gga_altitude_neg_data.altitude_m, -1);
+
+    const char* gga_altitude_empty = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,,M,46.9,M,,*69";
+    failed += compare_status("NMEA_gga_altitude_empty",NMEA_ParseLine(gga_altitude_empty, &gga_altitude_neg_data), NMEA_ERR_FORMAT);
+   
+   //   printf("time=%02u:%02u:%02u | lat_e7=%" PRId32 " | lon_e7=%" PRId32
    //     " | alt=%" PRId32 "m | fix=%d | sats=%u | speed=%.2f kn | course=%.1f deg\r\n",
    //     gga_satelits_data.time.hour,
    //     gga_satelits_data.time.min,
@@ -133,5 +158,8 @@ int main(void) {
    //     gga_satelits_data.satellites_count,
    //     gga_satelits_data.speed,
    //     gga_satelits_data.course);
+   // printf("%02X\n", NMEA_Checksum(gga_altitude_2));
+   // printf("%02X\n", NMEA_Checksum(gga_altitude_3));
+   // printf("%02X\n", NMEA_Checksum(gga_altitude_5));
     return failed;
 }

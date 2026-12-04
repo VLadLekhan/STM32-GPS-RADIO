@@ -198,6 +198,42 @@ static NMEA_Status_t satellites_count(const char *p, GpsData_t* out){
     
 }
 
+
+static NMEA_Status_t parse_altitude(const char *p, GpsData_t* out){
+    int sign = 1;
+    if(*p == '-'){
+         sign = -1;
+         p++;
+    } 
+
+    int integer = 0;
+    const char *q = p;
+    int count = 0;
+
+    while(*q >= '0' && *q <= '9' && count < 5){
+        if(*q < '0' || *q > '9') return NMEA_ERR_FORMAT;
+        integer = integer * 10 + (*q - '0');
+        q++;
+        count++;
+    }
+
+    
+
+    if (count == 0) return NMEA_ERR_FORMAT;
+    if (*q != '.') return NMEA_ERR_FORMAT;
+
+    int tenths  = *(q + 1) - '0';
+    if(tenths  < 0 || tenths  > 9) return NMEA_ERR_FORMAT;
+
+    if (tenths >= 5) integer++;
+
+    out->altitude_m = (int32_t)(sign * integer);
+    
+    return NMEA_OK;
+}
+
+
+
 static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t time_status = parse_time(line, out);
     if(time_status != NMEA_OK) return time_status;
@@ -237,6 +273,12 @@ static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
 
     NMEA_Status_t gga_satelites_count_status = satellites_count(gga_satelites_count,out);
     if(gga_satelites_count_status != NMEA_OK) return gga_satelites_count_status;
+
+    const char* gga_altitude = field_start(line, 9);
+    if(gga_altitude == NULL) return NMEA_ERR_FORMAT;
+
+    NMEA_Status_t gga_altitude_status = parse_altitude(gga_altitude,out);
+    if(gga_altitude_status != NMEA_OK) return gga_altitude_status;
 
 
 
