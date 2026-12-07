@@ -21,6 +21,13 @@ typedef struct {
     float course;               // degrees
 } GpsData_t;
 
+ typedef struct {
+        bool has_prev;
+        int32_t prev_lat_e7;            
+        int32_t prev_lon_e7;
+        GpsTime_t prev_time;
+    } PrevCoords_t;
+
 typedef enum {
     NMEA_OK = 0,
     NMEA_ERR_FORMAT,

@@ -1,6 +1,10 @@
 #include "nmea.h"
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
+
+#define DEG_E7_TO_RAD  (3.14159265358979323846f / 1800000000.0f)
+#define EARTH_RADIUS_M 6371000.0f
 
 typedef enum{
         SENT_GGA ,
@@ -232,9 +236,31 @@ static NMEA_Status_t parse_altitude(const char *p, GpsData_t* out){
     return NMEA_OK;
 }
 
+static NMEA_Status_t speed_calculation(PrevCoords_t* in,GpsData_t* out){
 
+    int64_t d_lat_e7 = (int64_t)out->lat_e7 - (int64_t)in->prev_lat_e7;
+    int64_t d_lon_e7 = (int64_t)out->lon_e7 - (int64_t)in->prev_lon_e7;
+
+    float d_lat_rad = (float)d_lat_e7 * DEG_E7_TO_RAD;
+    float d_lon_rad = (float)d_lon_e7 * DEG_E7_TO_RAD;
+
+    float old_lat_rad = (float)in->prev_lat_e7 * DEG_E7_TO_RAD;
+    float new_lat_rad = (float)out->lat_e7 * DEG_E7_TO_RAD;
+    float lat_mid_rad = 0.5f * (old_lat_rad + new_lat_rad);
+
+    float y_m = d_lat_rad * EARTH_RADIUS_M;
+    float x_m = d_lon_rad * EARTH_RADIUS_M * cos(d_lat_rad);
+    float ds_m = sqrtf((x_m * x_m) + (y_m * y_m));
+
+    out->speed = (ds_m / dt_s) / 0.514444f; 
+
+    return NMEA_OK;
+}
 
 static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
+
+   static PrevCoords_t prev_cords ={0};
+
     NMEA_Status_t time_status = parse_time(line, out);
     if(time_status != NMEA_OK) return time_status;
 
@@ -280,9 +306,22 @@ static NMEA_Status_t parse_gga(const char* line, GpsData_t* out){
     NMEA_Status_t gga_altitude_status = parse_altitude(gga_altitude,out);
     if(gga_altitude_status != NMEA_OK) return gga_altitude_status;
 
+    if (out->fix == true && prev_cords.has_prev = true){
+
+    NMEA_Status_t gga_speed_status = speed_calculation(prev_cords,out);
+    if(gga_speed_status != NMEA_OK) return gga_speed_status;
 
 
+    }
 
+    if(out->fix == true){
+        prev_cords.has_prev = true;
+        prev_cords.prev_lat_e7 = out->lat_e7;
+        prev_cords.prev_lon_e7 = out->lon_e7;
+        prev_cords.prev_time = out->time;
+    } else {
+        prev_cords.has_prev = false;
+    }
 
     return NMEA_OK;
 }
