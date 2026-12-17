@@ -21,7 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -46,8 +46,10 @@ DMA_HandleTypeDef hdma_usart1_rx;
 
 /* USER CODE BEGIN PV */
 uint8_t rx_buf[RX_BUF_SIZE];
+uint8_t parse_buf[RX_BUF_SIZE];
 volatile uint16_t rx_write_pos = 0;
 volatile uint8_t rx_flag = 0;
+ uint16_t rx_read_pos = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -62,6 +64,26 @@ static void MX_USART1_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void linecollector(uint8_t *line, uint8_t len){
+	int counter = 0;
+	while(line[counter] != '$'){
+		counter++;
+		if(counter >= len) break;
+	}
+	int start_index = counter;
+	while(line[counter] != '*'){
+			counter++;
+			if(counter >= len) break;
+		}
+	int end_index = counter + 2;
+
+	int packet_len = (end_index) - start_index + 1;
+
+	if((int)sizeof(parse_buf) > packet_len){
+		memcpy(parse_buf, &line[start_index], (size_t)packet_len);
+		parse_buf[packet_len] = '\0';
+	}
+}
 
 /* USER CODE END 0 */
 
@@ -106,7 +128,17 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  if(rx_flag == 1){
 
+		  rx_flag = 0;
+		  uint16_t end = rx_write_pos;
+
+		  while(rx_read_pos != end){
+			  uint8_t byte = rx_buf[rx_read_pos];
+			  rx_read_pos = (rx_read_pos + 1) % RX_BUF_SIZE;
+			  HAL_UART_Transmit(&huart2, &byte, 1, 10);
+		  }
+	  }
 
 
 
@@ -292,8 +324,10 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size){
+	if(huart -> Instance == USART1){
 	rx_write_pos = Size % RX_BUF_SIZE;
 	rx_flag = 1;
+	}
 }
 
 /* USER CODE END 4 */
